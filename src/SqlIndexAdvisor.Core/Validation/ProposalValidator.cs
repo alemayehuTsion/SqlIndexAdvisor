@@ -302,6 +302,13 @@ public sealed class ProposalValidator(ValidatorOptions? options = null)
                 "drop-protected",
                 $"{index.Name} is a primary key, unique or clustered index; dropping it changes constraints or the table's storage.");
         }
+
+        if (index.Storage.IsPartitioned)
+        {
+            yield return ValidationIssue.Error(
+                "drop-partitioned",
+                $"{index.Name} is partitioned on {index.Storage.DataSpace}; a rollback script cannot recreate it, so drop it by hand if needed.");
+        }
     }
 
     private static bool SupportsForeignKey(IndexInfo index, ForeignKey foreignKey) =>

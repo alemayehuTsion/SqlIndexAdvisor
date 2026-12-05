@@ -9,6 +9,7 @@ public sealed class ShopDatabaseFixture : IAsyncLifetime
     private const string ConnectionStringVariable = "SQLINDEXADVISOR_ConnectionStrings__Shop";
 
     private DatabaseSnapshot? _snapshot;
+    private string? _connectionString;
 
     public async ValueTask InitializeAsync()
     {
@@ -18,6 +19,7 @@ public sealed class ShopDatabaseFixture : IAsyncLifetime
             return;
         }
 
+        _connectionString = connectionString;
         await using var connection = new SqlConnection(connectionString);
         _snapshot = await new DatabaseCollector(connection).CollectSnapshotAsync(TestContext.Current.CancellationToken);
     }
@@ -32,6 +34,12 @@ public sealed class ShopDatabaseFixture : IAsyncLifetime
         }
 
         return _snapshot;
+    }
+
+    public string RequireConnectionString()
+    {
+        RequireSnapshot();
+        return _connectionString!;
     }
 
     public IReadOnlyList<IndexInfo> RequireIndexes() => RequireSnapshot().Indexes;

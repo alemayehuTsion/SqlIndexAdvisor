@@ -414,6 +414,19 @@ public class ProposalValidatorTests
         Assert.Equal(["column-not-found"], Codes(results[1]));
     }
 
+    [Fact]
+    public void RejectsDroppingAPartitionedIndex()
+    {
+        var snapshot = OrdersTable()
+            .WithIndex("Orders", "IX_Orders_OrderDate", keys: ["OrderDate"],
+                storage: IndexStorage.Default with { DataSpace = "PS_OrderDate", IsPartitioned = true })
+            .Build();
+
+        var result = Assert.Single(Validate(snapshot, new DropIndex(Dbo("Orders"), "IX_Orders_OrderDate")));
+
+        Assert.Equal(["drop-partitioned"], Codes(result));
+    }
+
     private static SnapshotBuilder CustomersWithTwoEmailIndexes() =>
         Snapshot()
             .WithColumn("Customers", "CustomerId")
