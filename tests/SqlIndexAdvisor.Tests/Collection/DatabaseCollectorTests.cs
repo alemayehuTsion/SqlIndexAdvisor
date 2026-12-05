@@ -33,6 +33,27 @@ public class DatabaseCollectorTests(ShopDatabaseFixture database) : IClassFixtur
     }
 
     [Fact]
+    public void DuplicateTrapIndex_KeepsItsNonDefaultStorageOptions()
+    {
+        var emailLookup = FindIndex("Customers", "IX_Customers_EmailLookup");
+
+        Assert.Equal(
+            new IndexStorage(
+                DataSpace: "PRIMARY",
+                IsPartitioned: false,
+                FillFactor: 90,
+                IsPadded: true,
+                DataCompression: "PAGE",
+                IgnoreDupKey: false,
+                AllowRowLocks: true,
+                AllowPageLocks: false,
+                OptimizeForSequentialKey: true,
+                StatisticsNoRecompute: true),
+            emailLookup.Storage);
+        Assert.Equal(IndexStorage.Default, FindIndex("Customers", "IX_Customers_Email").Storage);
+    }
+
+    [Fact]
     public void PrimaryKeys_AreUniqueClusteredPrimaryKeys()
     {
         var primaryKeys = database.RequireIndexes().Where(index => index.Name.StartsWith("PK_")).ToList();
@@ -146,7 +167,17 @@ public class DatabaseCollectorTests(ShopDatabaseFixture database) : IClassFixtur
 
         var validations = new ProposalValidator().Validate(snapshot, findings);
         Assert.Equal(5, validations.Count);
-        Assert.All(validations, validation => Assert.Empty(validation.Issues));
+        Assert.All(validations, validation => Assert.True(validation.IsAccepted));
+
+        // Both Email indexes are proposed for dropping (one duplicate, both unused); together that leaves no index on Email.
+        Assert.Equal(
+            [
+                "duplicate-index:dbo.Customers:IX_Customers_EmailLookup drops-last-index-on-column",
+                "unused-index:dbo.Customers:IX_Customers_Email drops-last-index-on-column",
+            ],
+            validations
+                .SelectMany(validation => validation.Issues.Select(issue => $"{validation.Finding.Id} {issue.Code}"))
+                .Order(StringComparer.Ordinal));
     }
 
     [Fact]

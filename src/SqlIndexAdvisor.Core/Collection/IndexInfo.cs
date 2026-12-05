@@ -10,7 +10,8 @@ public sealed record IndexInfo(
     IReadOnlyList<string> IncludedColumns,
     IndexUsage Usage,
     bool IsDisabled,
-    string? FilterDefinition)
+    string? FilterDefinition,
+    IndexStorage Storage)
 {
     public bool IsFiltered => FilterDefinition is not null;
 }

@@ -31,7 +31,8 @@ public sealed class SnapshotBuilder
         bool isUnique = false,
         string[]? includes = null,
         bool isDisabled = false,
-        string? filter = null)
+        string? filter = null,
+        IndexStorage? storage = null)
     {
         _indexes.Add(new IndexInfo(
             Dbo(table),
@@ -43,7 +44,8 @@ public sealed class SnapshotBuilder
             includes ?? [],
             new IndexUsage(UserSeeks: reads, UserScans: 0, UserLookups: 0, UserUpdates: writes > 0 ? 1 : 0, LeafWrites: writes),
             isDisabled,
-            filter));
+            filter,
+            storage ?? IndexStorage.Default));
         return this;
     }
 

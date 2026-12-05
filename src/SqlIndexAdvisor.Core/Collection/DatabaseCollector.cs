@@ -143,7 +143,18 @@ public sealed class DatabaseCollector(DbConnection connection)
                 .ToList(),
             new IndexUsage(index.UserSeeks, index.UserScans, index.UserLookups, index.UserUpdates, index.LeafWrites),
             index.IsDisabled,
-            index.FilterDefinition);
+            index.FilterDefinition,
+            new IndexStorage(
+                index.DataSpace,
+                index.IsPartitioned,
+                index.FillFactor,
+                index.IsPadded,
+                index.DataCompression,
+                index.IgnoreDupKey,
+                index.AllowRowLocks,
+                index.AllowPageLocks,
+                index.OptimizeForSequentialKey,
+                index.StatisticsNoRecompute));
 
     // Dapper maps rows onto these records by constructor position, so the column order and SQL types in
     // Collection/Sql/*.sql must match the parameters exactly.
@@ -162,7 +173,17 @@ public sealed class DatabaseCollector(DbConnection connection)
         long UserUpdates,
         long LeafWrites,
         bool IsDisabled,
-        string? FilterDefinition);
+        string? FilterDefinition,
+        string DataSpace,
+        bool IsPartitioned,
+        byte FillFactor,
+        bool IsPadded,
+        string DataCompression,
+        bool IgnoreDupKey,
+        bool AllowRowLocks,
+        bool AllowPageLocks,
+        bool OptimizeForSequentialKey,
+        bool StatisticsNoRecompute);
 
     private sealed record IndexColumnRow(
         int ObjectId,

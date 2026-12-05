@@ -57,7 +57,8 @@ public sealed class ProposalValidator(ValidatorOptions? options = null)
         var created = acceptedChanges.OfType<CreateIndex>()
             .Select(create => new IndexInfo(
                 create.Table, create.IndexName, IsClustered: false, IsUnique: false, IsPrimaryKey: false,
-                create.KeyColumns, create.IncludedColumns, new IndexUsage(0, 0, 0, 0, 0), IsDisabled: false, FilterDefinition: null));
+                create.KeyColumns, create.IncludedColumns, new IndexUsage(0, 0, 0, 0, 0), IsDisabled: false, FilterDefinition: null,
+                IndexStorage.Default));
 
         return [.. remaining, .. created];
     }

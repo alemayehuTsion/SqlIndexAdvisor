@@ -34,7 +34,7 @@ identical data and before/after measurements are comparable.
 | Missing index | `Orders (CustomerId, OrderDate)` | The slow query scans all 500k orders (about 2,600 logical reads) to return 7 |
 | Unindexed foreign keys | `Orders.CustomerId`, `OrderItems.ProductId` | SQL Server does not index foreign key columns automatically |
 | Unused index | `IX_Orders_Status` | Maintained on every insert, never read |
-| Duplicate index | `IX_Customers_Email` and `IX_Customers_EmailLookup` | Identical keys; one is pure overhead |
+| Duplicate index | `IX_Customers_Email` and `IX_Customers_EmailLookup` | Identical keys; one is pure overhead. `IX_Customers_EmailLookup` has non-default storage options (fill factor 90, page compression, no page locks, ...) so rollback scripts must restore them |
 
 Order volume is skewed: a few customers place thousands of orders, most place fewer than ten. The slow
 query uses a typical customer (1008); customer 1 is the heavy outlier.
