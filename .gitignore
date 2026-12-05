@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 CLAUDE.local.md
 secrets.json
 .env
+
+# Approval audit logs written by the CLI (default --audit-log path)
+/audit/

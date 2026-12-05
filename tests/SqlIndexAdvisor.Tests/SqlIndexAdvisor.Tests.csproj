@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\SqlIndexAdvisor.Cli\SqlIndexAdvisor.Cli.csproj" />
     <ProjectReference Include="..\..\src\SqlIndexAdvisor.Core\SqlIndexAdvisor.Core.csproj" />
   </ItemGroup>
 

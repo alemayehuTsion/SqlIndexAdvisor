@@ -26,7 +26,7 @@ internal static class ChatClientFactory
             "azureopenai" => CreateOpenAiCompatible(configuration, "Ai:AzureOpenAI", endpoint: Required(configuration, "Ai:AzureOpenAI:Endpoint")),
             "ollama" => new OllamaApiClient(
                 new Uri(configuration["Ai:Ollama:Endpoint"] ?? DefaultOllamaEndpoint), Required(configuration, "Ai:Model")),
-            _ => throw new ArgumentException($"Unknown AI provider '{provider}'. Use {Providers}."),
+            _ => throw new CliException($"Unknown AI provider '{provider}'. Use {Providers}.", ExitCode.Configuration),
         };
 
     public static string ModelFor(string provider, IConfiguration configuration) =>
@@ -55,7 +55,8 @@ internal static class ChatClientFactory
     private static string Required(IConfiguration configuration, string key) =>
         configuration[key] is { Length: > 0 } value
             ? value
-            : throw new InvalidOperationException(
+            : throw new CliException(
                 $"'{key}' is not configured. Set it with 'dotnet user-secrets set {key} <value>' " +
-                $"or the environment variable SQLINDEXADVISOR_{key.Replace(":", "__")}.");
+                $"or the environment variable SQLINDEXADVISOR_{key.Replace(":", "__")}.",
+                ExitCode.Configuration);
 }
