@@ -333,7 +333,7 @@ public class ProposalValidatorTests
         Assert.All(results, result =>
         {
             Assert.True(result.IsAccepted);
-            Assert.Equal(["drop-unindexes-foreign-key"], Codes(result));
+            Assert.Equal(["drop-unindexes-foreign-key", "drops-last-index-on-column"], Codes(result));
         });
     }
 
@@ -412,6 +412,77 @@ public class ProposalValidatorTests
 
         Assert.Empty(results[0].Issues);
         Assert.Equal(["column-not-found"], Codes(results[1]));
+    }
+
+    private static SnapshotBuilder CustomersWithTwoEmailIndexes() =>
+        Snapshot()
+            .WithColumn("Customers", "CustomerId")
+            .WithColumn("Customers", "Email", type: "nvarchar", maxLengthBytes: 400)
+            .WithIndex("Customers", "PK_Customers", keys: ["CustomerId"], isClustered: true, isPrimaryKey: true)
+            .WithIndex("Customers", "IX_Customers_Email", keys: ["Email"])
+            .WithIndex("Customers", "IX_Customers_EmailLookup", keys: ["Email"]);
+
+    [Fact]
+    public void WarnsWhenEveryIndexLeadingOnAColumnIsDropped()
+    {
+        var results = Validate(
+            CustomersWithTwoEmailIndexes().Build(),
+            new DropIndex(Dbo("Customers"), "IX_Customers_Email"),
+            new DropIndex(Dbo("Customers"), "IX_Customers_EmailLookup"));
+
+        Assert.All(results, result =>
+        {
+            Assert.True(result.IsAccepted);
+            Assert.Equal(["drops-last-index-on-column"], Codes(result));
+        });
+        Assert.Contains("IX_Customers_EmailLookup", results[0].Issues[0].Message);
+    }
+
+    [Fact]
+    public void DroppingOneOfTwoIndexesOnAColumnIsFine()
+    {
+        var result = Assert.Single(Validate(
+            CustomersWithTwoEmailIndexes().Build(), new DropIndex(Dbo("Customers"), "IX_Customers_EmailLookup")));
+
+        Assert.Empty(result.Issues);
+    }
+
+    [Fact]
+    public void DroppingTheOnlyIndexOnAColumnIsNotWarnedAbout()
+    {
+        var result = Assert.Single(Validate(OrdersTable().Build(), new DropIndex(Dbo("Orders"), "IX_Orders_Status")));
+
+        Assert.Empty(result.Issues);
+    }
+
+    [Fact]
+    public void ANewIndexLeadingOnTheColumnKeepsItIndexed()
+    {
+        var results = Validate(
+            CustomersWithTwoEmailIndexes().Build(),
+            new DropIndex(Dbo("Customers"), "IX_Customers_Email"),
+            new DropIndex(Dbo("Customers"), "IX_Customers_EmailLookup"),
+            Create("Customers", "IX_Customers_Email_CustomerId", ["Email", "CustomerId"]));
+
+        Assert.All(results, result => Assert.Empty(result.Issues));
+    }
+
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, "[Email] IS NOT NULL")]
+    public void DisabledOrFilteredIndexesDoNotCountAsKeepingTheColumnIndexed(bool isDisabled, string? filter)
+    {
+        var snapshot = CustomersWithTwoEmailIndexes()
+            .WithIndex("Customers", "IX_Customers_Email_Partial", keys: ["Email"], isDisabled: isDisabled, filter: filter)
+            .Build();
+
+        var results = Validate(
+            snapshot,
+            new DropIndex(Dbo("Customers"), "IX_Customers_Email"),
+            new DropIndex(Dbo("Customers"), "IX_Customers_EmailLookup"));
+
+        Assert.All(results, result => Assert.Equal(["drops-last-index-on-column"], Codes(result)));
+        Assert.DoesNotContain("IX_Customers_Email_Partial", results[0].Issues[0].Message);
     }
 
     private static IReadOnlyList<ProposalValidation> Validate(DatabaseSnapshot snapshot, params IndexChange[] changes) =>

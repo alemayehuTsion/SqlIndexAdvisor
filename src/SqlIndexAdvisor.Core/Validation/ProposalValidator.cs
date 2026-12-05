@@ -67,7 +67,11 @@ public sealed class ProposalValidator(ValidatorOptions? options = null)
         change switch
         {
             CreateIndex create => [.. CheckIndexCount(projectedIndexes, create), .. CheckRedundantWithExisting(projectedIndexes, create)],
-            DropIndex drop => CheckForeignKeysStaySupported(snapshot, projectedIndexes, drop),
+            DropIndex drop =>
+            [
+                .. CheckForeignKeysStaySupported(snapshot, projectedIndexes, drop),
+                .. CheckLeadingColumnStaysIndexed(snapshot, projectedIndexes, drop),
+            ],
             _ => [],
         };
 
@@ -102,6 +106,39 @@ public sealed class ProposalValidator(ValidatorOptions? options = null)
         }
     }
 
+    // Dropping one of two indexes that lead on the same column is safe while the other stays; dropping both, such as a
+    // duplicate and its unused twin, leaves nothing to seek on that column. The only index on a column is not warned
+    // about: removing it is the whole point of an unused-index proposal.
+    private static IEnumerable<ValidationIssue> CheckLeadingColumnStaysIndexed(
+        DatabaseSnapshot snapshot, IReadOnlyList<IndexInfo> projectedIndexes, DropIndex drop)
+    {
+        var dropped = snapshot.Indexes.Single(index => index.Table == drop.Table && SameName(index.Name, drop.IndexName));
+        if (dropped.KeyColumns.FirstOrDefault()?.Name is not { } column)
+        {
+            return [];
+        }
+
+        var otherIndexesOnColumn = snapshot.Indexes
+            .Where(index => index.Table == drop.Table && !SameName(index.Name, dropped.Name) && ServesEveryRow(index) && LeadsOn(index, column))
+            .Select(index => index.Name)
+            .ToList();
+        var columnStaysIndexed = projectedIndexes
+            .Any(index => index.Table == drop.Table && ServesEveryRow(index) && LeadsOn(index, column));
+
+        return otherIndexesOnColumn.Count == 0 || columnStaysIndexed
+            ? []
+            :
+            [
+                ValidationIssue.Warning(
+                    "drops-last-index-on-column",
+                    $"After the proposed changes no index on {drop.Table} leads on {column}: {dropped.Name} is dropped " +
+                    $"together with {string.Join(", ", otherIndexesOnColumn)}. Keep one unless queries no longer filter on {column}."),
+            ];
+    }
+
+    private static bool LeadsOn(IndexInfo index, string column) =>
+        index.KeyColumns.Count > 0 && SameName(index.KeyColumns[0].Name, column);
+
     private const int MaxKeyColumns = 32;
     private const int MaxNonclusteredKeyBytes = 1700;
 
@@ -133,7 +170,7 @@ public sealed class ProposalValidator(ValidatorOptions? options = null)
         snapshot.Indexes
             .Where(index => index.Table == create.Table
                 && !index.IsClustered
-                && CanStandInForNewIndex(index)
+                && ServesEveryRow(index)
                 && index.KeyColumns.Count == create.KeyColumns.Count
                 && StartsWithKeys(index, create)
                 && index.IncludedColumns.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(create.IncludedColumns))
@@ -145,7 +182,7 @@ public sealed class ProposalValidator(ValidatorOptions? options = null)
         projectedIndexes
             .Where(index => index.Table == create.Table
                 && !SameName(index.Name, create.IndexName)
-                && CanStandInForNewIndex(index)
+                && ServesEveryRow(index)
                 && StartsWithKeys(index, create)
                 && (index.IsClustered || create.IncludedColumns.All(column => ColumnsOf(index).Contains(column, StringComparer.OrdinalIgnoreCase))))
             .Take(1)
@@ -153,7 +190,7 @@ public sealed class ProposalValidator(ValidatorOptions? options = null)
                 "redundant-with-existing",
                 $"{index.Name} already starts with the same key columns and holds the included columns, so it can serve the same queries."));
 
-    private static bool CanStandInForNewIndex(IndexInfo index) => !index.IsDisabled && index.FilterDefinition is null;
+    private static bool ServesEveryRow(IndexInfo index) => !index.IsDisabled && index.FilterDefinition is null;
 
     private static bool StartsWithKeys(IndexInfo index, CreateIndex create) =>
         index.KeyColumns.Count >= create.KeyColumns.Count

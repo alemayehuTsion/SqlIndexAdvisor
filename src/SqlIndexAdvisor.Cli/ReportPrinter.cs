@@ -84,6 +84,7 @@ internal sealed class ReportPrinter(TextWriter output)
         {
             output.WriteLine($"  {Describe(proposal.Original.Finding.ProposedChange!)} ({proposal.Original.Finding.Id})");
             PrintIssues(proposal.NewIssues, "    new ");
+            PrintIssues(proposal.Revalidated.Issues.Except(proposal.NewIssues), "    still ");
             PrintIssues(proposal.ClearedIssues, "    no longer ");
         }
 

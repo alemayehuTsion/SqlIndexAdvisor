@@ -29,6 +29,6 @@ All data in this repository is synthetic.
 | 3 | Rules engine | Done |
 | 4 | Safety validator | Done |
 | 5 | AI advisor (structured JSON output) | |
-| 6 | Approval CLI + audit log | |
+| 6 | Approval CLI + audit log | Done |
 | 7 | Script generator + before/after measurement | |
 | 8 | README, architecture diagram, demo script | |
