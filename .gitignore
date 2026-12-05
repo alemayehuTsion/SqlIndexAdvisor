@@ -491,3 +491,6 @@ secrets.json
 
 # Apply and rollback scripts written by the CLI (default --scripts-dir path)
 /scripts/
+
+# Workload measurements written by the CLI (default --measurements-dir path)
+/measurements/

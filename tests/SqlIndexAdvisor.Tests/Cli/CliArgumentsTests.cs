@@ -9,7 +9,7 @@ public class CliArgumentsTests
     {
         var arguments = CliArguments.Parse([]);
 
-        Assert.Equal(ApprovalMode.Interactive, arguments.Mode);
+        Assert.Equal(RunMode.Interactive, arguments.Mode);
         Assert.Equal(CliArguments.DefaultAuditLogPath, arguments.AuditLogPath);
         Assert.Empty(arguments.ApprovedIds);
     }
@@ -19,7 +19,7 @@ public class CliArgumentsTests
     {
         var arguments = CliArguments.Parse(["--approve", "missing-index:dbo.Orders:CustomerId,OrderDate", "--approve", " c:dbo.T:Z "]);
 
-        Assert.Equal(ApprovalMode.Listed, arguments.Mode);
+        Assert.Equal(RunMode.Listed, arguments.Mode);
         Assert.Equal(["missing-index:dbo.Orders:CustomerId,OrderDate", "c:dbo.T:Z"], arguments.ApprovedIds);
     }
 
@@ -28,7 +28,7 @@ public class CliArgumentsTests
     {
         var arguments = CliArguments.Parse(["--report-only", "--audit-log", "x.jsonl", "--min-window-hours", "0", "--min-seeks", "1"]);
 
-        Assert.Equal(ApprovalMode.ReportOnly, arguments.Mode);
+        Assert.Equal(RunMode.ReportOnly, arguments.Mode);
         Assert.Equal("x.jsonl", arguments.AuditLogPath);
         Assert.Equal(TimeSpan.Zero, arguments.RuleOptions.MinimumStatisticsWindow);
         Assert.Equal(1, arguments.RuleOptions.MinimumMissingIndexSeeks);
@@ -56,6 +56,28 @@ public class CliArgumentsTests
 
         Assert.Equal((CliArguments.DefaultScriptsDirectory, false), (defaults.ScriptsDirectory, defaults.Online));
         Assert.Equal(("out", true), (chosen.ScriptsDirectory, chosen.Online));
+    }
+
+    [Fact]
+    public void ParsesMeasureModeWithDefaults()
+    {
+        var arguments = CliArguments.Parse(["--measure", "after", "--compare", "before"]);
+
+        Assert.Equal(RunMode.Measure, arguments.Mode);
+        Assert.Equal(("after", "before"), (arguments.MeasureLabel, arguments.CompareLabel));
+        Assert.Equal(CliArguments.DefaultWorkloadPath, arguments.WorkloadPath);
+        Assert.Equal(CliArguments.DefaultMeasurementsDirectory, arguments.MeasurementsDirectory);
+    }
+
+    [Theory]
+    [InlineData("--compare", "before")]
+    [InlineData("--measure", "after", "--approve", "a:dbo.T:X")]
+    [InlineData("--measure", "after", "--report-only")]
+    [InlineData("--measure", "../after")]
+    [InlineData("--measure", "after now")]
+    public void RefusesInvalidMeasureOptions(params string[] args)
+    {
+        Assert.Equal(ExitCode.Usage, Assert.Throws<CliException>(() => CliArguments.Parse(args)).ExitCode);
     }
 
     [Fact]

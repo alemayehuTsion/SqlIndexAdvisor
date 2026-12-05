@@ -37,6 +37,11 @@ internal static class AdvisorRun
                 "SQLINDEXADVISOR_ConnectionStrings__Shop.",
                 ExitCode.Configuration);
 
+        if (arguments.Mode == RunMode.Measure)
+        {
+            return await MeasureRun.ExecuteAsync(arguments, connectionString, output);
+        }
+
         var aiProvider = arguments.AiProvider ?? configuration["Ai:Provider"] ?? "None";
         using var chatClient = ChatClientFactory.Create(aiProvider, configuration);
         var aiModel = chatClient is null ? null : ChatClientFactory.ModelFor(aiProvider, configuration);
@@ -61,7 +66,7 @@ internal static class AdvisorRun
 
         report.PrintFindings(findings, validations, advice, $"{advice.ModelId ?? aiModel} ({aiProvider})");
 
-        if (arguments.Mode == ApprovalMode.ReportOnly)
+        if (arguments.Mode == RunMode.ReportOnly)
         {
             output.WriteLine();
             output.WriteLine("Report only: nothing approved, no audit record written.");
@@ -77,7 +82,7 @@ internal static class AdvisorRun
 
         var proposals = InRankOrder(validations, advice);
         var workflow = new ApprovalWorkflow(new ApprovalReview(validator), new ApprovalPrompt(input, output), report);
-        var check = arguments.Mode == ApprovalMode.Listed
+        var check = arguments.Mode == RunMode.Listed
             ? workflow.Listed(snapshot, proposals, arguments.ApprovedIds)
             : workflow.Interactive(snapshot, proposals);
 

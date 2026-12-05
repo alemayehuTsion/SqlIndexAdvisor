@@ -23,6 +23,7 @@ are meant to be run through `run-all.ps1` (or `sqlcmd -b`), which stops at the f
 | `03-index-traps.sql` | Two deliberately bad indexes (see below) |
 | `04-seed.sql` | 50k customers, 5k products, 500k orders, ~1.5M order lines (about 35 s) |
 | `05-slow-query.sql` | The query the advisor should fix, run once with I/O and time statistics |
+| `workload.sql` | The same query as a read-only workload for `--measure` (not run by `run-all.ps1`) |
 
 The seed is deterministic: values come from a hash of the row number, so every rebuild produces
 identical data and before/after measurements are comparable.
