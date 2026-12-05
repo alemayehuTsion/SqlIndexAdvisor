@@ -488,3 +488,6 @@ secrets.json
 
 # Approval audit logs written by the CLI (default --audit-log path)
 /audit/
+
+# Apply and rollback scripts written by the CLI (default --scripts-dir path)
+/scripts/

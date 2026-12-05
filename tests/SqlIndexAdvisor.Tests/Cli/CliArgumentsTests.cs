@@ -49,6 +49,16 @@ public class CliArgumentsTests
     }
 
     [Fact]
+    public void ScriptsDefaultToTheScriptsFolderWithoutOnline()
+    {
+        var defaults = CliArguments.Parse([]);
+        var chosen = CliArguments.Parse(["--scripts-dir", "out", "--online"]);
+
+        Assert.Equal((CliArguments.DefaultScriptsDirectory, false), (defaults.ScriptsDirectory, defaults.Online));
+        Assert.Equal(("out", true), (chosen.ScriptsDirectory, chosen.Online));
+    }
+
+    [Fact]
     public void RecognisesHelp()
     {
         Assert.True(CliArguments.Parse(["--help"]).ShowHelp);

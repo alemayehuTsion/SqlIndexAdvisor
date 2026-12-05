@@ -8,6 +8,7 @@ using SqlIndexAdvisor.Core.Approval;
 using SqlIndexAdvisor.Core.Audit;
 using SqlIndexAdvisor.Core.Collection;
 using SqlIndexAdvisor.Core.Rules;
+using SqlIndexAdvisor.Core.Scripts;
 using SqlIndexAdvisor.Core.Validation;
 
 namespace SqlIndexAdvisor.Cli;
@@ -87,9 +88,74 @@ internal static class AdvisorRun
             server.Version,
             aiProvider,
             aiModel);
-        RecordAudit(arguments.AuditLogPath, AuditRecord.Create(context, snapshot, arguments.RuleOptions, advice, check), output);
+        var scripts = WriteScripts(arguments, snapshot, check, context);
+        try
+        {
+            RecordAudit(arguments.AuditLogPath, AuditRecord.Create(context, snapshot, arguments.RuleOptions, advice, check, scripts), output);
+        }
+        catch (CliException exception) when (scripts is not null)
+        {
+            throw WithoutUnrecordedScripts(exception, scripts);
+        }
 
+        PrintScripts(scripts, output);
         return ExitCode.Success;
+    }
+
+    private static WrittenScripts? WriteScripts(CliArguments arguments, DatabaseSnapshot snapshot, ApprovalCheck check, AuditContext context)
+    {
+        if (check.Approved.Count == 0)
+        {
+            return null;
+        }
+
+        var scripts = new ScriptGenerator(new ScriptOptions { Online = arguments.Online })
+            .Generate(snapshot, check.Approved.Select(proposal => proposal.Original.Finding).ToList(), context);
+        try
+        {
+            return ScriptFolder.Write(arguments.ScriptsDirectory, context.RecordedAt, scripts);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new CliException(
+                $"Could not write scripts under {Path.GetFullPath(arguments.ScriptsDirectory)}: {exception.Message} Nothing was recorded.",
+                ExitCode.Scripts, exception);
+        }
+    }
+
+    // Scripts the audit log does not know about would be unapproved changes waiting to be run, so they go too.
+    private static CliException WithoutUnrecordedScripts(CliException exception, WrittenScripts scripts)
+    {
+        try
+        {
+            Directory.Delete(scripts.Directory, recursive: true);
+            return new CliException($"{exception.Message} The scripts were removed.", exception.ExitCode, exception);
+        }
+        catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+        {
+            return new CliException(
+                $"{exception.Message} The scripts in {scripts.Directory} could not be removed ({cleanup.Message}); " +
+                "delete them by hand, they are not approved.",
+                exception.ExitCode, exception);
+        }
+    }
+
+    private static void PrintScripts(WrittenScripts? scripts, TextWriter output)
+    {
+        if (scripts is null)
+        {
+            output.WriteLine("Nothing approved, so no scripts were written.");
+            return;
+        }
+
+        var apply = Path.Combine(scripts.Directory, ScriptFolder.ApplyFileName);
+        output.WriteLine();
+        output.WriteLine("Scripts for review. SQL Index Advisor does not run them:");
+        output.WriteLine($"  {apply}");
+        output.WriteLine($"    sha256 {scripts.ApplySha256}");
+        output.WriteLine($"  {Path.Combine(scripts.Directory, ScriptFolder.RollbackFileName)}");
+        output.WriteLine($"    sha256 {scripts.RollbackSha256}");
+        output.WriteLine($"Read apply.sql, then run it yourself, for example: sqlcmd -b -S <server> -E -i \"{apply}\"");
     }
 
     private static IReadOnlyList<ProposalValidation> InRankOrder(IReadOnlyList<ProposalValidation> validations, AdviceResult advice) =>

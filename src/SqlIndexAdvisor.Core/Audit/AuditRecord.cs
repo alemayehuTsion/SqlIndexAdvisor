@@ -2,6 +2,7 @@ using SqlIndexAdvisor.Core.Advice;
 using SqlIndexAdvisor.Core.Approval;
 using SqlIndexAdvisor.Core.Collection;
 using SqlIndexAdvisor.Core.Rules;
+using SqlIndexAdvisor.Core.Scripts;
 using SqlIndexAdvisor.Core.Validation;
 
 namespace SqlIndexAdvisor.Core.Audit;
@@ -16,12 +17,19 @@ public sealed record AuditRecord(
     AuditDatabase Database,
     AuditThresholds Thresholds,
     AuditAdvice Advice,
-    IReadOnlyList<AuditDecision> Decisions)
+    IReadOnlyList<AuditDecision> Decisions,
+    AuditScripts? Scripts)
 {
-    public const int CurrentSchemaVersion = 1;
+    // 2: added Scripts. Version 1 records read back with Scripts null.
+    public const int CurrentSchemaVersion = 2;
 
     public static AuditRecord Create(
-        AuditContext context, DatabaseSnapshot snapshot, RuleOptions ruleOptions, AdviceResult advice, ApprovalCheck check) =>
+        AuditContext context,
+        DatabaseSnapshot snapshot,
+        RuleOptions ruleOptions,
+        AdviceResult advice,
+        ApprovalCheck check,
+        WrittenScripts? scripts) =>
         new(
             CurrentSchemaVersion,
             context.RecordedAt,
@@ -39,7 +47,8 @@ public sealed record AuditRecord(
                 context.AiProvider,
                 advice.ModelId ?? context.AiModel,
                 advice.Issues.Select(issue => $"{issue.Code}: {issue.Message}").ToList()),
-            check.Decisions.Select(decision => Decision(decision, advice, check)).ToList());
+            check.Decisions.Select(decision => Decision(decision, advice, check)).ToList(),
+            scripts is null ? null : new AuditScripts(scripts.Directory, scripts.ApplySha256, scripts.RollbackSha256));
 
     private static AuditDecision Decision(ProposalDecision decision, AdviceResult advice, ApprovalCheck check)
     {
@@ -113,5 +122,8 @@ public sealed record AuditChange(
     IReadOnlyList<string> IncludedColumns);
 
 public sealed record AuditEvidence(string Name, string Value);
+
+// Null when nothing was approved. The hashes tie each script file to the approval that produced it.
+public sealed record AuditScripts(string Directory, string ApplySha256, string RollbackSha256);
 
 public sealed record AuditIssue(ValidationLevel Level, string Code, string Message);

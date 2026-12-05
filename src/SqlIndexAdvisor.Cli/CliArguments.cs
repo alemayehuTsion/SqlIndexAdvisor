@@ -17,9 +17,12 @@ internal sealed record CliArguments(
     ApprovalMode Mode,
     IReadOnlyList<string> ApprovedIds,
     string AuditLogPath,
+    string ScriptsDirectory,
+    bool Online,
     bool ShowHelp)
 {
     public const string DefaultAuditLogPath = "audit/advisor-audit.jsonl";
+    public const string DefaultScriptsDirectory = "scripts";
 
     public const string Usage =
         """
@@ -30,13 +33,16 @@ internal sealed record CliArguments(
           --approve <id>           approve this finding id without prompting; repeat for more ids
           --report-only            print the report only: approve nothing, write no audit record
           --audit-log <path>       audit log file (default audit/advisor-audit.jsonl)
+          --scripts-dir <path>     folder for apply/rollback scripts, one subfolder per approval (default scripts)
+          --online                 build and drop indexes with ONLINE = ON (Enterprise or Developer edition only)
           --help                   show this help
         """;
 
     public static CliArguments Parse(string[] arguments)
     {
         var parsed = new CliArguments(
-            new RuleOptions(), AiProvider: null, ApprovalMode.Interactive, ApprovedIds: [], DefaultAuditLogPath, ShowHelp: false);
+            new RuleOptions(), AiProvider: null, ApprovalMode.Interactive, ApprovedIds: [], DefaultAuditLogPath,
+            DefaultScriptsDirectory, Online: false, ShowHelp: false);
         var reportOnly = false;
 
         for (var i = 0; i < arguments.Length; i++)
@@ -54,6 +60,8 @@ internal sealed record CliArguments(
                 "--ai" => parsed with { AiProvider = Value(arguments, ++i) },
                 "--approve" => parsed with { ApprovedIds = [.. parsed.ApprovedIds, Id(arguments, ++i)] },
                 "--audit-log" => parsed with { AuditLogPath = Value(arguments, ++i) },
+                "--scripts-dir" => parsed with { ScriptsDirectory = Value(arguments, ++i) },
+                "--online" => parsed with { Online = true },
                 "--report-only" => parsed,
                 "--help" or "-h" or "-?" => parsed with { ShowHelp = true },
                 _ => throw Invalid($"Unknown option '{arguments[i]}'."),

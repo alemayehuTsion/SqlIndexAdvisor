@@ -5,6 +5,7 @@ using SqlIndexAdvisor.Core.Approval;
 using SqlIndexAdvisor.Core.Audit;
 using SqlIndexAdvisor.Core.Collection;
 using SqlIndexAdvisor.Core.Rules;
+using SqlIndexAdvisor.Core.Scripts;
 using SqlIndexAdvisor.Core.Validation;
 
 using SqlIndexAdvisor.Tests.Rules;
@@ -152,6 +153,33 @@ public sealed class AuditLogTests : IDisposable
     }
 
     [Fact]
+    public void RecordsTheScriptsWrittenForTheApproval()
+    {
+        var record = Record(AdviceSource.Model, new WrittenScripts("scripts/20261205-093000", "aa11", "bb22"));
+        AuditLog.Append(LogPath, record);
+
+        var read = Assert.Single(AuditLog.Read(LogPath));
+        Assert.Equal(AuditRecord.CurrentSchemaVersion, read.SchemaVersion);
+        Assert.Equal(new AuditScripts("scripts/20261205-093000", "aa11", "bb22"), read.Scripts);
+        Assert.Null(Record(AdviceSource.Model).Scripts);
+    }
+
+    [Fact]
+    public void ReadsVersionOneRecordsWithoutScripts()
+    {
+        AuditLog.Append(LogPath, Record(AdviceSource.Model));
+        var line = JsonNode.Parse(File.ReadAllText(LogPath))!.AsObject();
+        line["schemaVersion"] = 1;
+        line.Remove("scripts");
+        File.WriteAllText(LogPath, line.ToJsonString() + "\n");
+
+        var read = Assert.Single(AuditLog.Read(LogPath));
+
+        Assert.Equal(1, read.SchemaVersion);
+        Assert.Null(read.Scripts);
+    }
+
+    [Fact]
     public void TreatsAMissingLogAsEmptyAndIntact()
     {
         Assert.True(AuditLog.Verify(LogPath).IsIntact);
@@ -168,7 +196,7 @@ public sealed class AuditLogTests : IDisposable
 
     private void WriteLines(IEnumerable<string> lines) => File.WriteAllText(LogPath, string.Concat(lines.Select(line => line + "\n")));
 
-    private static AuditRecord Record(AdviceSource source)
+    private static AuditRecord Record(AdviceSource source, WrittenScripts? scripts = null)
     {
         var snapshot = Snapshot()
             .WithColumn("Orders", "OrderId")
@@ -201,6 +229,7 @@ public sealed class AuditLogTests : IDisposable
             snapshot,
             new RuleOptions(),
             advice,
-            check);
+            check,
+            scripts);
     }
 }

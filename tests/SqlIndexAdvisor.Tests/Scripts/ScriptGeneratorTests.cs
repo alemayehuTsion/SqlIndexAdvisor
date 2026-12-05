@@ -65,6 +65,7 @@ public class ScriptGeneratorTests
             "OPTIMIZE_FOR_SEQUENTIAL_KEY = ON, DATA_COMPRESSION = PAGE)",
             rollback);
         Assert.Contains("ON [PRIMARY];", rollback);
+        Assert.Contains("-- Undoes these changes made by apply.sql:\n--   create IX_Orders_CustomerId_OrderDate", rollback);
     }
 
     [Fact]

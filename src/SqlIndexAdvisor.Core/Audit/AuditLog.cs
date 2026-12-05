@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -13,7 +12,7 @@ namespace SqlIndexAdvisor.Core.Audit;
 public static class AuditLog
 {
     private const string PreviousHashProperty = "previousHash";
-    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
+    private static readonly UTF8Encoding Utf8 = Sha256Text.Encoding;
 
     // The relaxed encoder keeps quotes and non-ASCII names readable; the log is never embedded in HTML.
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -102,7 +101,7 @@ public static class AuditLog
     private static string? LastLineHash(string content) =>
         Lines(content) is { Count: > 0 } lines ? Hash(lines[^1]) : null;
 
-    private static string Hash(string line) => Convert.ToHexStringLower(SHA256.HashData(Utf8.GetBytes(line)));
+    private static string Hash(string line) => Sha256Text.Of(line);
 
     private static List<string> Lines(string content) =>
         content.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();

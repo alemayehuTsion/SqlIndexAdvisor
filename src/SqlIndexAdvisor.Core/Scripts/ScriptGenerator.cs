@@ -34,10 +34,10 @@ public sealed class ScriptGenerator(ScriptOptions? options = null)
             throw new ArgumentException("Nothing was approved, so there is nothing to script.", nameof(approved));
         }
 
-        var apply = Script("apply.sql", "Applies the approved index changes.", snapshot, context, plan,
+        var apply = Script("apply.sql", "Applies the approved index changes.", "Changes:", snapshot, context, plan,
             plan.Select(change => change.IsCreate ? CreateStatement(change.Index, withOriginalStorage: false) : DropStatement(change.Index)));
         var rollback = Script("rollback.sql", "Undoes apply.sql: drops what it created and recreates what it dropped, with the original options.",
-            snapshot, context, plan,
+            "Undoes these changes made by apply.sql:", snapshot, context, plan,
             Enumerable.Reverse(plan).Select(change => change.IsCreate ? DropStatement(change.Index) : CreateStatement(change.Index, withOriginalStorage: true)));
 
         SqlSyntax.ThrowIfInvalid(apply, "apply.sql");
@@ -74,7 +74,7 @@ public sealed class ScriptGenerator(ScriptOptions? options = null)
     }
 
     private static string Script(
-        string name, string purpose, DatabaseSnapshot snapshot, AuditContext context,
+        string name, string purpose, string changesHeading, DatabaseSnapshot snapshot, AuditContext context,
         IReadOnlyList<PlannedChange> plan, IEnumerable<string> statements)
     {
         var script = new StringBuilder();
@@ -88,7 +88,7 @@ public sealed class ScriptGenerator(ScriptOptions? options = null)
         script.AppendLine($"-- for example: sqlcmd -b -S <server> -E -i {name}");
         script.AppendLine("-- It is one batch: every check runs before any change, and it is safe to run again after a failure.");
         script.AppendLine("--");
-        script.AppendLine("-- Changes:");
+        script.AppendLine($"-- {changesHeading}");
         foreach (var change in plan)
         {
             script.AppendLine($"--   {(change.IsCreate ? "create" : "drop")} {OneLine(change.Index.Name)}: {OneLine(change.Finding.Id)}");
