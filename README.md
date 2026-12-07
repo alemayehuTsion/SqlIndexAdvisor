@@ -30,5 +30,5 @@ All data in this repository is synthetic.
 | 4 | Safety validator | Done |
 | 5 | AI advisor (structured JSON output) | |
 | 6 | Approval CLI + audit log | Done |
-| 7 | Script generator + before/after measurement | |
+| 7 | Script generator + before/after measurement | Done |
 | 8 | README, architecture diagram, demo script | |
